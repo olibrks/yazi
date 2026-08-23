@@ -49,7 +49,7 @@ impl Trash {
 		} else {
 			(info.backing, info.original)
 		};
-		TrashEntry::new(id.clone(), backing, Some(original))
+		TrashEntry::new(id.clone(), backing, Some(original), None)
 	}
 
 	pub(crate) fn metadata(&self, entry: &TrashEntry, follow: bool) -> io::Result<Cha> {

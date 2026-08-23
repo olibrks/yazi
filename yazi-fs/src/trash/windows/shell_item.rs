@@ -1,4 +1,4 @@
-use std::{ffi::{OsStr, OsString, c_void}, io, os::windows::ffi::{OsStrExt, OsStringExt}, path::{Path, PathBuf}};
+use std::{ffi::{OsStr, OsString, c_void}, io, os::windows::ffi::{OsStrExt, OsStringExt}, path::{Path, PathBuf}, time::SystemTime};
 
 use windows::{Win32::{Foundation::*, Storage::EnhancedStorage::*, System::{Com::{StructuredStorage::PropVariantToBSTR, *}, SystemServices::*}, UI::Shell::*}, core::{Interface, PCWSTR}};
 
@@ -87,10 +87,22 @@ impl ShellItem {
 		Ok(PathBuf::from(OsString::from_wide(&parent)).join(self.display_name(SIGDN_PARENTRELATIVE)?))
 	}
 
+	pub(super) fn dtime(&self, id: &TrashId) -> Option<SystemTime> {
+		let item: IShellItem2 = if id.has_rel() {
+			ShellItem::top(id.top()).ok()?.0.cast().ok()?
+		} else {
+			self.0.cast().ok()?
+		};
+		unsafe { item.GetFileTime(&PROPERTYKEY { fmtid: PSGUID_DISPLACED, pid: PID_DISPLACED_DATE }) }
+			.ok()?
+			.and_then(system_time)
+	}
+
 	pub(super) fn entry(&self, id: TrashId, original: Option<PathBuf>) -> io::Result<TrashEntry> {
 		let backing: PathBuf = self.display_name(SIGDN_FILESYSPATH)?.into();
 		let (lcha, cha) = Cha::from_trash(&backing, backing.file_name().unwrap_or_default())?;
-		Ok(TrashEntry { id, cha, lcha, original, link_to: None, backing })
+		let dtime = self.dtime(&id);
+		Ok(TrashEntry { id, cha, lcha, original, link_to: None, backing, dtime })
 	}
 
 	pub(super) fn delete(&self) -> io::Result<()> {

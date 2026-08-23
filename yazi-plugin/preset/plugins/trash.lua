@@ -220,8 +220,9 @@ function M:spot(job)
 
 	local rows = {
 		ui.Row({ "Trash" }):style(ui.Style():fg("green")),
-		ui.Row { "  Original:", ui.Text(ent.original and tostring(ent.original) or "-"):wrap(ui.Wrap.YES) },
-		ui.Row { "  Backing:", ui.Text(tostring(ent.backing)):wrap(ui.Wrap.YES) },
+		ui.Row { "  Original:", ui.Text(ent.original and ya.readable_path(tostring(ent.original)) or "-"):wrap(ui.Wrap.YES) },
+		ui.Row { "  Backing:", ui.Text(ya.readable_path(tostring(ent.backing))):wrap(ui.Wrap.YES) },
+        ui.Row { "  Deleted:", ent.dtime and os.date("%Y-%m-%d %H:%M:%S", math.floor(ent.dtime)) or "-" },
 		ui.Row {},
 	}
 

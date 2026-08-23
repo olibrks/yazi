@@ -57,7 +57,7 @@ impl Trash {
 		let name = id.top().file_name().unwrap_or_default();
 		let original = store.get(name).and_then(|ds| ds.join(id.rel()).ok());
 
-		TrashEntry::new(id.clone(), id.path(), original)
+		TrashEntry::new(id.clone(), id.path(), original, None)
 	}
 
 	pub(crate) fn metadata(&self, entry: &TrashEntry, follow: bool) -> io::Result<Cha> {

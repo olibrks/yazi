@@ -5399,6 +5399,7 @@ dependencies = [
  "arc-swap",
  "bitflags 2.13.1",
  "cfg_aliases",
+ "chrono",
  "core-foundation-sys",
  "data-encoding",
  "dirs",

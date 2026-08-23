@@ -1,4 +1,4 @@
-use std::{ffi::OsStr, ops::Deref, path::{Path, PathBuf}};
+use std::{ffi::OsStr, ops::Deref, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
 #[cfg(trash_unix)]
 use std::{ffi::OsString, io};
 
@@ -17,6 +17,7 @@ pub(crate) struct TrashEntry {
 	pub(super) original: Option<PathBuf>,
 	pub(super) link_to:  Option<PathBuf>,
 	pub(super) backing:  PathBuf,
+    pub(super) dtime:    Option<SystemTime>,
 }
 
 impl Deref for TrashEntry {
@@ -27,7 +28,7 @@ impl Deref for TrashEntry {
 
 impl TrashEntry {
 	#[cfg(trash_unix)]
-	pub(super) fn new<B>(id: TrashId, backing: B, original: Option<PathBuf>) -> io::Result<Self>
+	pub(super) fn new<B>(id: TrashId, backing: B, original: Option<PathBuf>, dtime: Option<SystemTime>) -> io::Result<Self>
 	where
 		B: Into<PathBuf>,
 	{
@@ -44,8 +45,16 @@ impl TrashEntry {
 
 		let (lcha, cha) = Cha::from_trash(&backing, name)?;
 		let link_to = if lcha.is_link() { std::fs::read_link(&backing).ok() } else { None };
+		let dtime = dtime.or_else(|| {
+			if id.has_rel() {
+				let top_name = id.top().file_name().filter(|n| !n.is_empty())?;
+				Cha::from_trash(id.top(), top_name).ok().and_then(|(l, _)| l.ctime)
+			} else {
+				lcha.ctime
+			}
+		});
 
-		Ok(Self { id, cha, lcha, original, link_to, backing })
+		Ok(Self { id, cha, lcha, original, link_to, backing, dtime })
 	}
 
 	#[cfg(trash_unix)]
@@ -54,13 +63,13 @@ impl TrashEntry {
 		T: Into<PathBuf>,
 		B: Into<PathBuf>,
 	{
-		Self::new(TrashId::new(top, PathBuf::new())?, backing, original)
+        Self::new(TrashId::new(top, PathBuf::new())?, backing, original, None)
 	}
 
 	#[cfg(trash_unix)]
 	pub(super) fn child(&self, name: OsString) -> io::Result<Self> {
 		let original = self.original.as_ref().map(|original| original.join(&name));
-		Self::new(self.id.child(&name)?, self.backing.join(&name), original)
+		Self::new(self.id.child(&name)?, self.backing.join(&name), original, self.dtime)
 	}
 
 	pub(super) fn key(&self) -> &OsStr { self.rel().file_name().unwrap_or(self.top().as_os_str()) }
@@ -105,5 +114,10 @@ impl UserData for TrashEntry {
 		fields.add_cached_field("original", |_, me| Ok(me.original.clone().map(PathBufDyn::Os)));
 		fields.add_cached_field("link_to", |_, me| Ok(me.link_to.clone().map(PathBufDyn::Os)));
 		fields.add_cached_field("backing", |_, me| Ok(PathBufDyn::Os(me.backing.clone())));
+        fields.add_cached_field("dtime", |_, me| {
+            Ok(me.dtime
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs_f64()))
+        });
 	}
 }
